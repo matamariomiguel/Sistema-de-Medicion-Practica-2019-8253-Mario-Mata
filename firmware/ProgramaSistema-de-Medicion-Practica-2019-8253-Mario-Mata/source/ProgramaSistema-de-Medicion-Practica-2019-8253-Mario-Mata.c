@@ -35,6 +35,7 @@ int main(void)
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
+    Uart_Printf("Teclado listo. Presiona teclas.\r\n");
 
     while (1)
     {
@@ -42,7 +43,7 @@ int main(void)
         uint32_t m;
         uint8_t b;
 
-        Temp_Service(now);
+        /* Temp_Service(now);  desactivado: P0_16 (SDA) lo usa el teclado */
         Sonar_Service(now, Temp_GetCentiC());
 
         if (Sonar_Take(&m))
@@ -61,7 +62,7 @@ int main(void)
             Uart_Printf("ms=%lu\r\n", (unsigned long)now);
         }
 
-        if (Time_Due(now, &lastPrint, 500U))
+        if (Time_Due(now, &lastPrint, 2000U))
         {
             if (haveDist)
             {
