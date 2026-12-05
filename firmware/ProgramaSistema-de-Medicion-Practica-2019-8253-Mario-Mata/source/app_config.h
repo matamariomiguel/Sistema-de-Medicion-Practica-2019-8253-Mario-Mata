@@ -1,3 +1,38 @@
+#ifndef APP_CONFIG_H
+#define APP_CONFIG_H
+
+#include "board.h"
+#include "fsl_device_registers.h"
+
+/* ===== UART de la consola (MCU-Link): P0_2 RX, P0_3 TX ===== */
+#define APP_UART              LPUART0
+#define APP_UART_IRQn         LPUART0_IRQn
+#define APP_UART_IRQHandler   LPUART0_IRQHandler
+
+/* ===== SW2: paro de emergencia, P1_7, activo en bajo, pull-up ===== */
+#define APP_SW2_GPIO          GPIO1
+#define APP_SW2_PORT          PORT1
+#define APP_SW2_PIN           7U
+#define APP_SW2_IRQn          GPIO1_IRQn
+#define APP_SW2_IRQHandler    GPIO1_IRQHandler
+
+/* ===== I2C: P3T1755 en placa, LPI2C0 (P0_16 SDA, P0_17 SCL), direccion 7 bits ===== */
+#define APP_I2C_ADDR_TEMP     0x48U
+#define APP_TEMP_FALLBACK_C   20
+
+/* ===== ADC del potenciometro (umbral): P1_10 = ADC1, canal 8 ===== */
+#define APP_ADC_BASE          ADC1
+#define APP_ADC_CHANNEL       8U
+
+/* ===== Base de tiempo ===== */
+#define APP_TICK_TIMER        CTIMER0
+#define APP_TICK_IRQn         CTIMER0_IRQn
+
+/* ===== Parametros del enunciado ===== */
+#define APP_ECHO_TIMEOUT_US   30000U
+#define APP_KEY_DEBOUNCE_MS   20U
+#define APP_SCAN_STEP_DEG     5U
+
 /* ===== LCD HD44780, 4 bits, RW a GND: P4_2 a P4_7 ===== */
 #define APP_LCD_GPIO          GPIO4
 #define APP_LCD_PORT          PORT4
@@ -35,3 +70,5 @@
 #define APP_ECHO_PORT         PORT1
 #define APP_ECHO_PIN          8U     /* P1_8 = CT_INP8, funcion alterna 4 */
 #define APP_ECHO_MUX          4U
+
+#endif
