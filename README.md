@@ -30,3 +30,6 @@ Comandos: MODE MAN, MODE SCAN, MODE ALARM, GOTO <grados>, MEAS, TEMP, STATUS, ST
 
 ## Resultados
 Métricas en `docs/metricas.md` y pruebas de aceptación PA-1 a PA-7 en `docs/pruebas_aceptacion.md`.
+
+## Carpeta de OneDrive
+https://1drv.ms/f/c/4196df5efd577deb/IgBJSRGAHX2HTKiJwUppSQw2Afrf1ZrLbnMv2sJXzFrI6bk?e=lUQYyv
