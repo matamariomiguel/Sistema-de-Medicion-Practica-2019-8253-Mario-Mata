@@ -18,6 +18,7 @@ int main(void)
     uint32_t mm = 0U;
     bool     haveDist = false;
     uint32_t clk;
+    bool     tempOk;
 
     BOARD_InitBootPins();
     BOARD_InitBootClocks();
@@ -27,7 +28,7 @@ int main(void)
     clk = Tick_Init();
     Uart_Init();
     Sw2_Init();
-    bool tempOk = Temp_Init();
+    tempOk = Temp_Init();
     Sonar_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
@@ -36,8 +37,8 @@ int main(void)
     while (1)
     {
         uint32_t now = Tick_GetMs();
-        uint8_t b;
         uint32_t m;
+        uint8_t b;
 
         Temp_Service(now);
         Sonar_Service(now, Temp_GetCentiC());
@@ -52,28 +53,34 @@ int main(void)
         {
             Uart_Printf("ms=%lu\r\n", (unsigned long)now);
         }
+
         if (Time_Due(now, &lastPrint, 500U))
         {
             if (haveDist)
             {
-                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  T=%ld\r\n",
+                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
                             (unsigned long)(mm / 10U), (unsigned long)(mm % 10U),
                             (unsigned long)Sonar_LastPulseUs(),
                             (unsigned long)Sonar_TimeoutCount(),
                             (unsigned long)Sonar_RangeErrorCount(),
-                            (long)(Temp_GetCentiC() / 100));
+                            (unsigned long)Sonar_EdgeCount(),
+                            (unsigned)Sonar_EchoLevel());
             }
             else
             {
-                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu\r\n",
+                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
                             (unsigned long)Sonar_TimeoutCount(),
-                            (unsigned long)Sonar_RangeErrorCount());
+                            (unsigned long)Sonar_RangeErrorCount(),
+                            (unsigned long)Sonar_EdgeCount(),
+                            (unsigned)Sonar_EchoLevel());
             }
         }
+
         if (Sw2_Service(now))
         {
             Uart_Printf("SW2 #%lu\r\n", (unsigned long)Sw2_Count());
         }
+
         while (Uart_ReadByte(&b))
         {
             char s[2] = { (char)b, '\0' };
