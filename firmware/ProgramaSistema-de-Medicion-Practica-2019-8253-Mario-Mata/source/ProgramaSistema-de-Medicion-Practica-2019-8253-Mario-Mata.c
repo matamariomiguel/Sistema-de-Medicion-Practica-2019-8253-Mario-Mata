@@ -12,6 +12,7 @@
 #include "sonar_app.h"
 #include "keypad_app.h"
 #include "adc_app.h"
+#include "dac_app.h"
 
 int main(void)
 {
@@ -35,10 +36,11 @@ int main(void)
     Sonar_Init();
     Keypad_Init();
     Adc_Init();
+    Dac_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
-    Uart_Printf("Teclado y ADC listos.\r\n");
+    Uart_Printf("Teclado, ADC y DAC listos. Teclas 0-9 cambian el DAC.\r\n");
 
     while (1)
     {
@@ -58,7 +60,13 @@ int main(void)
 
         if (Keypad_Service(now))
         {
-            Uart_Printf("TECLA: %c  (total=%lu)\r\n", Keypad_LastKey(), (unsigned long)Keypad_PressCount());
+            char k = Keypad_LastKey();
+            Uart_Printf("TECLA: %c  (total=%lu)\r\n", k, (unsigned long)Keypad_PressCount());
+            if ((k >= '0') && (k <= '9'))
+            {
+                Dac_SetMillivolts((uint32_t)(k - '0') * 330U);
+                Uart_Printf("DAC=%lu mV\r\n", (unsigned long)Dac_Millivolts());
+            }
         }
 
         if (Time_Due(now, &last, 1000U))
