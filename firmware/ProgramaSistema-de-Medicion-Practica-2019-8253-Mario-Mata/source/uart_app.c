@@ -1,44 +1,76 @@
-#include "uart_app.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
 #include "app_config.h"
-#include "board.h"
+#include "uart_app.h"
 #include "fsl_lpuart.h"
-#include "fsl_common.h"
 #include "fsl_clock.h"
 
-#define RX_SIZE  256U
-#define RX_MASK  (RX_SIZE - 1U)
+/* ===== Buffer circular de recepcion (potencia de 2) ===== */
+#define RX_SIZE   256U
+#define RX_MASK   (RX_SIZE - 1U)
 
-static uint8_t           s_rx[RX_SIZE];
-static volatile uint32_t s_rxHead = 0U;   /* escribe la ISR */
-static volatile uint32_t s_rxTail = 0U;   /* escribe main   */
-static volatile uint32_t s_rxLostFlag = 0U;
-static volatile uint32_t s_rxLost = 0U;
-static volatile uint32_t s_rxOverrun = 0U;
-static uint8_t  s_tx[TX_SIZE];            /* solo se toca desde main */
-static uint32_t s_txHead = 0U;
-static uint32_t s_txTail = 0U;
-static uint32_t s_txDrop = 0U;
+/* ===== Cola de transmision (potencia de 2) ===== */
+#define TX_SIZE   1024U
+#define TX_MASK   (TX_SIZE - 1U)
 
-/* ISR: solo recibe, limpia errores y guarda en el buffer circular */
+#define TX_BYTES_PER_CALL   16U
+#define PRINTF_BUF_SIZE     160U
+
+static uint8_t           s_rx[RX_SIZE];   /* head lo escribe la ISR, tail lo mueve main */
+static uint8_t           s_tx[TX_SIZE];   /* solo se toca desde main */
+
+static volatile uint32_t s_rxHead = 0U;
+static volatile uint32_t s_rxTail = 0U;
+static volatile uint32_t s_rxOverrun = 0U;   /* desbordes del hardware */
+static volatile uint32_t s_rxLost = 0U;      /* bytes perdidos por buffer lleno */
+static volatile bool     s_rxLostFlag = false;
+
+static uint32_t          s_txHead = 0U;
+static uint32_t          s_txTail = 0U;
+static uint32_t          s_txDrop = 0U;
+
+void Uart_Init(void)
+{
+    lpuart_config_t cfg;
+
+    /* Pines P0_2 (RX) y P0_3 (TX): funcion alterna 2 (LPUART0), RX con pull-up */
+    CLOCK_EnableClock(kCLOCK_GatePORT0);
+    PORT0->PCR[2] = PORT_PCR_MUX(2U) | PORT_PCR_IBE(1U) | PORT_PCR_PE(1U) | PORT_PCR_PS(1U);
+    PORT0->PCR[3] = PORT_PCR_MUX(2U) | PORT_PCR_IBE(1U);
+
+    LPUART_GetDefaultConfig(&cfg);
+    cfg.baudRate_Bps = BOARD_DEBUG_UART_BAUDRATE;
+    cfg.enableTx = true;
+    cfg.enableRx = true;
+
+    (void)LPUART_Init(APP_UART, &cfg, BOARD_DEBUG_UART_CLK_FREQ);
+
+    LPUART_EnableInterrupts(APP_UART,
+        (uint32_t)kLPUART_RxDataRegFullInterruptEnable |
+        (uint32_t)kLPUART_RxOverrunInterruptEnable);
+    (void)EnableIRQ(APP_UART_IRQn);
+}
+
+/* ---------------- Recepcion ---------------- */
+
 void APP_UART_IRQHandler(void)
 {
     uint32_t flags = LPUART_GetStatusFlags(APP_UART);
-    uint32_t err = flags & (kLPUART_RxOverrunFlag | kLPUART_NoiseErrorFlag |
-                            kLPUART_FramingErrorFlag | kLPUART_ParityErrorFlag);
-    if (err != 0U)
+
+    if ((flags & (uint32_t)kLPUART_RxOverrunFlag) != 0U)
     {
-        if ((err & kLPUART_RxOverrunFlag) != 0U)
-        {
-            s_rxOverrun++;
-            s_rxLostFlag = 1U;
-        }
-        LPUART_ClearStatusFlags(APP_UART, err);
+        LPUART_ClearStatusFlags(APP_UART, (uint32_t)kLPUART_RxOverrunFlag);
+        s_rxOverrun++;
+        s_rxLostFlag = true;
     }
 
-    while ((LPUART_GetStatusFlags(APP_UART) & kLPUART_RxDataRegFullFlag) != 0U)
+    while ((LPUART_GetStatusFlags(APP_UART) & (uint32_t)kLPUART_RxDataRegFullFlag) != 0U)
     {
         uint8_t  b    = LPUART_ReadByte(APP_UART);
         uint32_t next = (s_rxHead + 1U) & RX_MASK;
+
         if (next != s_rxTail)
         {
             s_rx[s_rxHead] = b;
@@ -47,94 +79,86 @@ void APP_UART_IRQHandler(void)
         else
         {
             s_rxLost++;
-            s_rxLostFlag = 1U;
+            s_rxLostFlag = true;
         }
     }
-    SDK_ISR_EXIT_BARRIER;
+
+    __DSB();
 }
 
-void Uart_Init(void)
-{
-    lpuart_config_t cfg;
-
-    /* Pin RX (P0_2, LPUART0_RXD): funcion alterna 2, pull-up, buffer de entrada */
-    CLOCK_EnableClock(kCLOCK_GatePORT0);
-    PORT0->PCR[2] = PORT_PCR_MUX(2U) | PORT_PCR_PE_MASK | PORT_PCR_PS_MASK | PORT_PCR_IBE_MASK;
-
-    /* LPUART0 completa: 115200 8N1, TX y RX habilitados */
-    LPUART_GetDefaultConfig(&cfg);
-    cfg.baudRate_Bps = BOARD_DEBUG_UART_BAUDRATE;
-    cfg.enableTx     = true;
-    cfg.enableRx     = true;
-    (void)LPUART_Init(APP_UART, &cfg, BOARD_DEBUG_UART_CLK_FREQ);
-
-    s_rxHead = 0U;
-    s_rxTail = 0U;
-    LPUART_ClearStatusFlags(APP_UART, kLPUART_RxOverrunFlag | kLPUART_NoiseErrorFlag |
-                                      kLPUART_FramingErrorFlag | kLPUART_ParityErrorFlag);
-    LPUART_EnableInterrupts(APP_UART, kLPUART_RxDataRegFullInterruptEnable |
-                                      kLPUART_RxOverrunInterruptEnable);
-    EnableIRQ(APP_UART_IRQn);
-}
-
-bool Uart_ReadByte(uint8_t *b)
+bool Uart_ReadByte(uint8_t *byte)
 {
     if (s_rxTail == s_rxHead)
     {
         return false;
     }
-    *b = s_rx[s_rxTail];
+
+    *byte = s_rx[s_rxTail];
     s_rxTail = (s_rxTail + 1U) & RX_MASK;
     return true;
 }
 
 bool Uart_TakeRxLost(void)
 {
-    uint32_t irq = DisableGlobalIRQ();
-    bool lost = (s_rxLostFlag != 0U);
-    s_rxLostFlag = 0U;
-    EnableGlobalIRQ(irq);
-    return lost;
+    bool v = s_rxLostFlag;
+    s_rxLostFlag = false;
+    return v;
 }
 
-uint32_t Uart_RxOverrunCount(void) { return s_rxOverrun; }
-uint32_t Uart_RxLostCount(void)    { return s_rxLost; }
+uint32_t Uart_RxOverrunCount(void)
+{
+    return s_rxOverrun;
+}
 
+uint32_t Uart_RxLostCount(void)
+{
+    return s_rxLost;
+}
+
+/* ---------------- Transmision ---------------- */
 
 void Uart_Puts(const char *s)
 {
-    uint32_t n = (uint32_t)strlen(s);
-    uint32_t used = (s_txHead - s_txTail) & TX_MASK;
-    uint32_t freeBytes = TX_SIZE - 1U - used;
-
-    if (n > freeBytes)
+    if (s == NULL)
     {
-        s_txDrop++;
         return;
     }
-    for (uint32_t i = 0U; i < n; i++)
+
+    while (*s != '\0')
     {
-        s_tx[s_txHead] = (uint8_t)s[i];
-        s_txHead = (s_txHead + 1U) & TX_MASK;
+        uint32_t used = (s_txHead - s_txTail) & TX_MASK;
+
+        if (used >= (TX_SIZE - 1U))
+        {
+            s_txDrop++;      /* cola llena: se descarta, nunca se bloquea */
+        }
+        else
+        {
+            s_tx[s_txHead] = (uint8_t)*s;
+            s_txHead = (s_txHead + 1U) & TX_MASK;
+        }
+        s++;
     }
 }
 
 void Uart_Printf(const char *fmt, ...)
 {
-    char buf[160];
+    char buf[PRINTF_BUF_SIZE];
     va_list ap;
+
     va_start(ap, fmt);
     (void)vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
+
     Uart_Puts(buf);
 }
 
-/* Envia solo lo que el hardware acepta ahora; nunca espera */
 void Uart_TxService(void)
 {
     uint32_t n = 0U;
-    while ((s_txHead != s_txTail) && (n < 16U) &&
-           ((LPUART_GetStatusFlags(APP_UART) & kLPUART_TxDataRegEmptyFlag) != 0U))
+
+    while ((s_txTail != s_txHead) && (n < TX_BYTES_PER_CALL) &&
+           ((LPUART_GetStatusFlags(APP_UART) & (uint32_t)kLPUART_TxDataRegEmptyFlag) != 0U))
     {
         LPUART_WriteByte(APP_UART, s_tx[s_txTail]);
         s_txTail = (s_txTail + 1U) & TX_MASK;
@@ -142,4 +166,7 @@ void Uart_TxService(void)
     }
 }
 
-uint32_t Uart_TxDropCount(void) { return s_txDrop; }
+uint32_t Uart_TxDropCount(void)
+{
+    return s_txDrop;
+}

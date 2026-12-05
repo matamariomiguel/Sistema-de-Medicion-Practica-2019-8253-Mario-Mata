@@ -5,14 +5,17 @@
 #include <stdbool.h>
 
 void     Uart_Init(void);
-bool     Uart_ReadByte(uint8_t *b);      /* no bloqueante */
-bool     Uart_TakeRxLost(void);          /* true si se perdieron bytes de RX */
+
+/* Recepcion (ISR -> buffer circular de 256 bytes) */
+bool     Uart_ReadByte(uint8_t *byte);
+bool     Uart_TakeRxLost(void);
 uint32_t Uart_RxOverrunCount(void);
 uint32_t Uart_RxLostCount(void);
 
-void     Uart_Puts(const char *s);       /* encola; si no cabe, descarta y cuenta */
+/* Transmision (cola de 1024 bytes, no bloqueante) */
+void     Uart_Puts(const char *s);
 void     Uart_Printf(const char *fmt, ...);
-void     Uart_TxService(void);           /* vacia la cola sin bloquear (llamar en main) */
+void     Uart_TxService(void);
 uint32_t Uart_TxDropCount(void);
 
 #endif
