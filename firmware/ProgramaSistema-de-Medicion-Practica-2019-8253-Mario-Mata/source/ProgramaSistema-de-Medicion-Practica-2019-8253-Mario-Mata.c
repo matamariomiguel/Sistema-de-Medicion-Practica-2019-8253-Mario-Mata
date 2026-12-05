@@ -1,48 +1,46 @@
-/*
- * Copyright 2016-2026 NXP
- * All rights reserved.
- *
- * SPDX-License-Identifier: BSD-3-Clause
- */
-
-/**
- * @file    ProgramaSistema-de-Medicion-Practica-2019-8253-Mario-Mata.c
- * @brief   Application entry point.
- */
-#include <stdio.h>
 #include "board.h"
 #include "peripherals.h"
 #include "pin_mux.h"
 #include "clock_config.h"
 #include "fsl_debug_console.h"
-/* TODO: insert other include files here. */
+#include "app_config.h"
+#include "app_time.h"
+#include "tick_app.h"
+#include "uart_app.h"
+#include "sw2_app.h"
 
-/* TODO: insert other definitions and declarations here. */
-
-/*
- * @brief   Application entry point.
- */
-int main(void) {
-
-    /* Init board hardware. */
+int main(void)
+{
     BOARD_InitBootPins();
     BOARD_InitBootClocks();
     BOARD_InitBootPeripherals();
-#ifndef BOARD_INIT_DEBUG_CONSOLE_PERIPHERAL
-    /* Init FSL debug console. */
     BOARD_InitDebugConsole();
-#endif
 
-    PRINTF("Hello World\r\n");
+    uint32_t clk = Tick_Init();
+    Uart_Init();
+    Sw2_Init();
+    Uart_Printf("\r\nSonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
 
-    /* Force the counter to be placed into memory. */
-    volatile static int i = 0 ;
-    /* Enter an infinite loop, just incrementing a counter. */
-    while(1) {
-        i++ ;
-        /* 'Dummy' NOP to allow source level single stepping of
-            tight while() loop */
-        __asm volatile ("nop");
+    uint32_t last = Tick_GetMs();
+
+    for (;;)
+    {
+        uint32_t now = Tick_GetMs();
+        uint8_t b;
+
+        if (Time_Due(now, &last, 1000U))
+        {
+            Uart_Printf("ms=%lu\r\n", (unsigned long)now);
+        }
+        if (Sw2_Service(now))
+        {
+            Uart_Printf("SW2 #%lu\r\n", (unsigned long)Sw2_Count());
+        }
+        while (Uart_ReadByte(&b))
+        {
+            char s[2] = { (char)b, '\0' };
+            Uart_Puts(s);
+        }
+        Uart_TxService();
     }
-    return 0 ;
 }
