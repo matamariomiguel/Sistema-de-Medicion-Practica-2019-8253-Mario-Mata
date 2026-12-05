@@ -56,7 +56,7 @@ int main(void)
     {
         Uart_Printf("LCD I2C: NO RESPONDE (revisa SDA/SCL, GND y 5V)\r\n");
     }
-    Uart_Printf("Teclas: A=motor adelante, B=atras, C=parar, 0-9=DAC. SW2 detiene el motor.\r\n");
+    Uart_Printf("Teclas: A/B/C=motor, 0-9=DAC, *=TRIG alto, #=TRIG bajo, D=salir prueba sonar. SW2 detiene el motor.\r\n");
 
     while (1)
     {
@@ -100,6 +100,23 @@ int main(void)
             {
                 Motor_Stop();
                 Uart_Printf("MOTOR: detenido (tecla C)\r\n");
+            }
+            else if (k == '*')
+            {
+                Sonar_TestTrig(true);
+                Uart_Printf("PRUEBA TRIG=1  ECHO nivel=%u  bordes=%lu\r\n",
+                            (unsigned)Sonar_EchoLevel(), (unsigned long)Sonar_EdgeCount());
+            }
+            else if (k == '#')
+            {
+                Sonar_TestTrig(false);
+                Uart_Printf("PRUEBA TRIG=0  ECHO nivel=%u  bordes=%lu\r\n",
+                            (unsigned)Sonar_EchoLevel(), (unsigned long)Sonar_EdgeCount());
+            }
+            else if (k == 'D')
+            {
+                Sonar_TestExit();
+                Uart_Printf("PRUEBA terminada: el sonar vuelve a medir\r\n");
             }
             else
             {
@@ -151,19 +168,21 @@ int main(void)
         {
             if (haveDist)
             {
-                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  bordes=%lu\r\n",
+                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
                             (unsigned long)(mm / 10U), (unsigned long)(mm % 10U),
                             (unsigned long)Sonar_LastPulseUs(),
                             (unsigned long)Sonar_TimeoutCount(),
                             (unsigned long)Sonar_RangeErrorCount(),
-                            (unsigned long)Sonar_EdgeCount());
+                            (unsigned long)Sonar_EdgeCount(),
+                            (unsigned)Sonar_EchoLevel());
             }
             else
             {
-                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu  bordes=%lu\r\n",
+                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
                             (unsigned long)Sonar_TimeoutCount(),
                             (unsigned long)Sonar_RangeErrorCount(),
-                            (unsigned long)Sonar_EdgeCount());
+                            (unsigned long)Sonar_EdgeCount(),
+                            (unsigned)Sonar_EchoLevel());
             }
         }
 

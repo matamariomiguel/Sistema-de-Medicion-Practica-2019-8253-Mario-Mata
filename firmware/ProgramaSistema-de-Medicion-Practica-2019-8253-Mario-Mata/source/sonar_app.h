@@ -14,4 +14,8 @@ uint32_t Sonar_RangeErrorCount(void);
 uint32_t Sonar_EdgeCount(void);
 bool     Sonar_EchoLevel(void);
 
+/* Prueba manual: fija TRIG en alto o bajo y detiene las mediciones */
+void     Sonar_TestTrig(bool level);
+void     Sonar_TestExit(void);
+
 #endif /* SONAR_APP_H_ */

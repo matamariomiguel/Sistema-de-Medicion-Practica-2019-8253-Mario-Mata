@@ -67,7 +67,7 @@
 /* TRIG: P3_22 (J8 pin 6). Si no puedes conectar J8, usa D4 = P3_31 (J1 pin 10) y pon 31U */
 #define APP_TRIG_GPIO         GPIO3
 #define APP_TRIG_PORT         PORT3
-#define APP_TRIG_PIN          22U
+#define APP_TRIG_PIN          31U
 
 /* ECHO: P2_5 (J4 pin 4, A1), por el divisor de 1k/2k */
 #define APP_ECHO_GPIO         GPIO2
