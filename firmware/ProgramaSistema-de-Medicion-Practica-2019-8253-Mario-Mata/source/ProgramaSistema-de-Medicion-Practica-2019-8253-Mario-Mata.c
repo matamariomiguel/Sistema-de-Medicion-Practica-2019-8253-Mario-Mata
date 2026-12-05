@@ -16,6 +16,7 @@
 #include "adc_app.h"
 #include "dac_app.h"
 #include "lcd_app.h"
+#include "motor_app.h"
 
 int main(void)
 {
@@ -42,6 +43,7 @@ int main(void)
     Keypad_Init();
     Adc_Init();
     Dac_Init();
+    Motor_Init();
     Lcd_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
@@ -54,6 +56,7 @@ int main(void)
     {
         Uart_Printf("LCD I2C: NO RESPONDE (revisa SDA/SCL, GND y 5V)\r\n");
     }
+    Uart_Printf("Teclas: A=motor adelante, B=atras, C=parar, 0-9=DAC. SW2 detiene el motor.\r\n");
 
     while (1)
     {
@@ -64,6 +67,7 @@ int main(void)
         /* Temp_Service(now);  desactivado para que no interrumpa a la LCD en el mismo bus */
         Sonar_Service(now, Temp_GetCentiC());
         Adc_Service(now);
+        Motor_Service(now);
         Lcd_Service(now);
 
         if (Sonar_Take(&m))
@@ -82,14 +86,41 @@ int main(void)
                 Dac_SetMillivolts((uint32_t)(k - '0') * 330U);
                 Uart_Printf("DAC=%lu mV\r\n", (unsigned long)Dac_Millivolts());
             }
+            else if (k == 'A')
+            {
+                Motor_Start(1);
+                Uart_Printf("MOTOR: adelante\r\n");
+            }
+            else if (k == 'B')
+            {
+                Motor_Start(-1);
+                Uart_Printf("MOTOR: atras\r\n");
+            }
+            else if (k == 'C')
+            {
+                Motor_Stop();
+                Uart_Printf("MOTOR: detenido (tecla C)\r\n");
+            }
+            else
+            {
+                /* otras teclas: sin accion */
+            }
+        }
+
+        if (Sw2_Service(now))
+        {
+            Motor_Stop();
+            Uart_Printf("SW2 #%lu: motor detenido\r\n", (unsigned long)Sw2_Count());
         }
 
         if (Time_Due(now, &lastLcd, 500U))
         {
             char l0[20];
             char l1[20];
+            int32_t st = Motor_State();
+            char sc = (st > 0) ? 'F' : ((st < 0) ? 'R' : 'S');
 
-            (void)snprintf(l0, sizeof(l0), "ADC=%4lu mV", (unsigned long)Adc_Millivolts());
+            (void)snprintf(l0, sizeof(l0), "ADC=%4lu mV M=%c", (unsigned long)Adc_Millivolts(), sc);
             if (haveDist)
             {
                 (void)snprintf(l1, sizeof(l1), "D=%lu.%lucm K=%c",
@@ -106,7 +137,8 @@ int main(void)
 
         if (Time_Due(now, &last, 1000U))
         {
-            Uart_Printf("ms=%lu  lcd_err=%lu\r\n", (unsigned long)now, (unsigned long)Lcd_ErrorCount());
+            Uart_Printf("ms=%lu  lcd_err=%lu  pasos=%lu\r\n",
+                        (unsigned long)now, (unsigned long)Lcd_ErrorCount(), (unsigned long)Motor_Steps());
         }
 
         if (Time_Due(now, &lastAdc, 500U))
@@ -133,11 +165,6 @@ int main(void)
                             (unsigned long)Sonar_RangeErrorCount(),
                             (unsigned long)Sonar_EdgeCount());
             }
-        }
-
-        if (Sw2_Service(now))
-        {
-            Uart_Printf("SW2 #%lu\r\n", (unsigned long)Sw2_Count());
         }
 
         while (Uart_ReadByte(&b))
