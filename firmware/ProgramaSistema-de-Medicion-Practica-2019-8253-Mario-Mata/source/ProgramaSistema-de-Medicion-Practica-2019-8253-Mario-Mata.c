@@ -11,11 +11,13 @@
 #include "temp_app.h"
 #include "sonar_app.h"
 #include "keypad_app.h"
+#include "adc_app.h"
 
 int main(void)
 {
     uint32_t last = 0U;
     uint32_t lastPrint = 0U;
+    uint32_t lastAdc = 0U;
     uint32_t mm = 0U;
     bool     haveDist = false;
     uint32_t clk;
@@ -32,10 +34,11 @@ int main(void)
     tempOk = Temp_Init();
     Sonar_Init();
     Keypad_Init();
+    Adc_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
-    Uart_Printf("Teclado listo. Presiona teclas.\r\n");
+    Uart_Printf("Teclado y ADC listos.\r\n");
 
     while (1)
     {
@@ -45,6 +48,7 @@ int main(void)
 
         /* Temp_Service(now);  desactivado: P0_16 (SDA) lo usa el teclado */
         Sonar_Service(now, Temp_GetCentiC());
+        Adc_Service(now);
 
         if (Sonar_Take(&m))
         {
@@ -60,6 +64,12 @@ int main(void)
         if (Time_Due(now, &last, 1000U))
         {
             Uart_Printf("ms=%lu\r\n", (unsigned long)now);
+        }
+
+        if (Time_Due(now, &lastAdc, 500U))
+        {
+            Uart_Printf("ADC=%lu mV  (raw=%lu)\r\n",
+                        (unsigned long)Adc_Millivolts(), (unsigned long)Adc_Raw());
         }
 
         if (Time_Due(now, &lastPrint, 2000U))
