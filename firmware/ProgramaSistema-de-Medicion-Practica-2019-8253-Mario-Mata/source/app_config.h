@@ -33,7 +33,7 @@
 #define APP_KEY_DEBOUNCE_MS   20U
 #define APP_SCAN_STEP_DEG     5U
 
-/* ===== LCD HD44780, 4 bits, RW a GND: P4_2 a P4_7 ===== */
+/* ===== LCD HD44780, 4 bits, RW a GND: P4_2 a P4_7 (J8 pines 23 a 28) ===== */
 #define APP_LCD_GPIO          GPIO4
 #define APP_LCD_PORT          PORT4
 #define APP_LCD_PIN_RS        2U
@@ -63,12 +63,28 @@
 #define APP_MOTOR_PIN_IN3     20U
 #define APP_MOTOR_PIN_IN4     21U
 
-/* ===== HC-SR04: TRIG por GPIO, ECHO por captura de CTIMER ===== */
+/* ===== HC-SR04 ===== */
+/* TRIG: P3_22 (J8 pin 6). Si no puedes conectar J8, usa D4 = P3_31 (J1 pin 10) y pon 31U */
 #define APP_TRIG_GPIO         GPIO3
 #define APP_TRIG_PORT         PORT3
 #define APP_TRIG_PIN          22U
-#define APP_ECHO_PORT         PORT1
-#define APP_ECHO_PIN          8U     /* P1_8 = CT_INP8, funcion alterna 4 */
-#define APP_ECHO_MUX          4U
+
+/* ECHO: P2_5 (J4 pin 4, A1), por el divisor de 1k/2k */
+#define APP_ECHO_GPIO         GPIO2
+#define APP_ECHO_PORT         PORT2
+#define APP_ECHO_PIN          5U
+#define APP_ECHO_IRQn         GPIO2_IRQn
+#define APP_ECHO_IRQHandler   GPIO2_IRQHandler
+#define APP_ECHO_PORT_CLK     kCLOCK_GatePORT2
+#define APP_ECHO_GPIO_CLK     kCLOCK_GateGPIO2
+#define APP_ECHO_PORT_RST     kPORT2_RST_SHIFT_RSTn
+#define APP_ECHO_GPIO_RST     kGPIO2_RST_SHIFT_RSTn
+
+/* Modo de medicion del ECHO:
+   0 = interrupcion de GPIO en ambos flancos y lectura del contador de CTIMER1 (funciona ya)
+   1 = captura por hardware con CT_INPn (poner abajo el ALT y el nombre de INPUTMUX de P2_5) */
+#define APP_ECHO_CAPTURE_HW   0U
+#define APP_ECHO_MUX          0U
+#define APP_ECHO_INPUTMUX_SIGNAL  kINPUTMUX_CtimerInp8ToTimer1Captsel
 
 #endif
