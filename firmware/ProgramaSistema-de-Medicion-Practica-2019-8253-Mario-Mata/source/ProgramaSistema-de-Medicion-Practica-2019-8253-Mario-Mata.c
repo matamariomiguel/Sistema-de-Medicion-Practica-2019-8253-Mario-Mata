@@ -10,6 +10,7 @@
 #include "sw2_app.h"
 #include "temp_app.h"
 #include "sonar_app.h"
+#include "keypad_app.h"
 
 int main(void)
 {
@@ -30,6 +31,7 @@ int main(void)
     Sw2_Init();
     tempOk = Temp_Init();
     Sonar_Init();
+    Keypad_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
@@ -49,6 +51,11 @@ int main(void)
             haveDist = true;
         }
 
+        if (Keypad_Service(now))
+        {
+            Uart_Printf("TECLA: %c  (total=%lu)\r\n", Keypad_LastKey(), (unsigned long)Keypad_PressCount());
+        }
+
         if (Time_Due(now, &last, 1000U))
         {
             Uart_Printf("ms=%lu\r\n", (unsigned long)now);
@@ -58,21 +65,19 @@ int main(void)
         {
             if (haveDist)
             {
-                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
+                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  bordes=%lu\r\n",
                             (unsigned long)(mm / 10U), (unsigned long)(mm % 10U),
                             (unsigned long)Sonar_LastPulseUs(),
                             (unsigned long)Sonar_TimeoutCount(),
                             (unsigned long)Sonar_RangeErrorCount(),
-                            (unsigned long)Sonar_EdgeCount(),
-                            (unsigned)Sonar_EchoLevel());
+                            (unsigned long)Sonar_EdgeCount());
             }
             else
             {
-                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
+                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu  bordes=%lu\r\n",
                             (unsigned long)Sonar_TimeoutCount(),
                             (unsigned long)Sonar_RangeErrorCount(),
-                            (unsigned long)Sonar_EdgeCount(),
-                            (unsigned)Sonar_EchoLevel());
+                            (unsigned long)Sonar_EdgeCount());
             }
         }
 
