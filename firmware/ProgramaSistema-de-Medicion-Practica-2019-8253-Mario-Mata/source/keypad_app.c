@@ -21,10 +21,10 @@ typedef struct
     uint32_t   pin;
 } kp_pin_t;
 
-/* Filas (cables negros): P0_16, P0_18, P0_20, P0_22 */
+/* Filas (cables negros): P2_1 (J8 pin 22), P0_18, P0_20, P0_22 */
 static const kp_pin_t s_rows[KP_ROWS] =
 {
-    { GPIO0, PORT0, 16U },
+    { GPIO2, PORT2, 1U  },
     { GPIO0, PORT0, 18U },
     { GPIO0, PORT0, 20U },
     { GPIO0, PORT0, 22U }
