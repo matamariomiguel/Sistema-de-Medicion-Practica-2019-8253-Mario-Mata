@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "board.h"
 #include "peripherals.h"
 #include "pin_mux.h"
@@ -13,14 +15,17 @@
 #include "keypad_app.h"
 #include "adc_app.h"
 #include "dac_app.h"
+#include "lcd_app.h"
 
 int main(void)
 {
     uint32_t last = 0U;
     uint32_t lastPrint = 0U;
     uint32_t lastAdc = 0U;
+    uint32_t lastLcd = 0U;
     uint32_t mm = 0U;
     bool     haveDist = false;
+    char     lastKey = '-';
     uint32_t clk;
     bool     tempOk;
 
@@ -37,10 +42,18 @@ int main(void)
     Keypad_Init();
     Adc_Init();
     Dac_Init();
+    Lcd_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
-    Uart_Printf("Teclado, ADC y DAC listos. Teclas 0-9 cambian el DAC.\r\n");
+    if (Lcd_Address() != 0U)
+    {
+        Uart_Printf("LCD I2C: responde en 0x%02X\r\n", (unsigned)Lcd_Address());
+    }
+    else
+    {
+        Uart_Printf("LCD I2C: NO RESPONDE (revisa SDA/SCL, GND y 5V)\r\n");
+    }
 
     while (1)
     {
@@ -48,9 +61,10 @@ int main(void)
         uint32_t m;
         uint8_t b;
 
-        /* Temp_Service(now);  desactivado: P0_16 (SDA) lo usa el teclado */
+        /* Temp_Service(now);  desactivado para que no interrumpa a la LCD en el mismo bus */
         Sonar_Service(now, Temp_GetCentiC());
         Adc_Service(now);
+        Lcd_Service(now);
 
         if (Sonar_Take(&m))
         {
@@ -61,6 +75,7 @@ int main(void)
         if (Keypad_Service(now))
         {
             char k = Keypad_LastKey();
+            lastKey = k;
             Uart_Printf("TECLA: %c  (total=%lu)\r\n", k, (unsigned long)Keypad_PressCount());
             if ((k >= '0') && (k <= '9'))
             {
@@ -69,9 +84,29 @@ int main(void)
             }
         }
 
+        if (Time_Due(now, &lastLcd, 500U))
+        {
+            char l0[20];
+            char l1[20];
+
+            (void)snprintf(l0, sizeof(l0), "ADC=%4lu mV", (unsigned long)Adc_Millivolts());
+            if (haveDist)
+            {
+                (void)snprintf(l1, sizeof(l1), "D=%lu.%lucm K=%c",
+                               (unsigned long)(mm / 10U), (unsigned long)(mm % 10U), lastKey);
+            }
+            else
+            {
+                (void)snprintf(l1, sizeof(l1), "DAC=%4lu K=%c",
+                               (unsigned long)Dac_Millivolts(), lastKey);
+            }
+            (void)Lcd_Print(0U, l0);
+            (void)Lcd_Print(1U, l1);
+        }
+
         if (Time_Due(now, &last, 1000U))
         {
-            Uart_Printf("ms=%lu\r\n", (unsigned long)now);
+            Uart_Printf("ms=%lu  lcd_err=%lu\r\n", (unsigned long)now, (unsigned long)Lcd_ErrorCount());
         }
 
         if (Time_Due(now, &lastAdc, 500U))

@@ -7,7 +7,6 @@
 #include "app_time.h"
 #include "lcd_app.h"
 
-#define LCD_I2C_ADDR   0x27U     /* si no funciona, prueba 0x3F */
 #define LCD_Q_SIZE     128U
 #define LCD_Q_MASK     (LCD_Q_SIZE - 1U)
 #define LCD_COLS       16U
@@ -29,12 +28,24 @@ static uint32_t s_count = 0U;
 static uint32_t s_lastMs = 0U;
 static uint32_t s_curWait = 30U;
 static uint32_t s_errors = 0U;
+static uint8_t  s_addr = 0U;
+
+static bool Lcd_Probe(uint8_t addr)
+{
+    status_t st = LPI2C_MasterStart(LPI2C0, addr, kLPI2C_Write);
+    (void)LPI2C_MasterStop(LPI2C0);
+    return (st == kStatus_Success);
+}
 
 static void Lcd_I2cWrite(const uint8_t *buf, uint32_t len)
 {
     status_t st;
 
-    st = LPI2C_MasterStart(LPI2C0, LCD_I2C_ADDR, kLPI2C_Write);
+    if (s_addr == 0U)
+    {
+        return;
+    }
+    st = LPI2C_MasterStart(LPI2C0, s_addr, kLPI2C_Write);
     if (st == kStatus_Success)
     {
         st = LPI2C_MasterSend(LPI2C0, (void *)buf, len);
@@ -68,6 +79,20 @@ void Lcd_Init(void)
     s_lastMs = 0U;
     s_curWait = 30U;     /* espera inicial tras encender */
     s_errors = 0U;
+
+    /* detectar la direccion del modulo */
+    if (Lcd_Probe(0x27U))
+    {
+        s_addr = 0x27U;
+    }
+    else if (Lcd_Probe(0x3FU))
+    {
+        s_addr = 0x3FU;
+    }
+    else
+    {
+        s_addr = 0U;
+    }
 
     /* secuencia de inicio HD44780 en modo de 4 bits (sin bloquear) */
     (void)Lcd_Push(K_NIB, 0x03U, 5U);
@@ -156,4 +181,9 @@ bool Lcd_Print(uint8_t row, const char *text)
 uint32_t Lcd_ErrorCount(void)
 {
     return s_errors;
+}
+
+uint8_t Lcd_Address(void)
+{
+    return s_addr;
 }
