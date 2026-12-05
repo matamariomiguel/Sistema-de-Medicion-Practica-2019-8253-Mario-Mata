@@ -9,11 +9,14 @@
 #include "uart_app.h"
 #include "sw2_app.h"
 #include "temp_app.h"
+#include "sonar_app.h"
 
 int main(void)
 {
     uint32_t last = 0U;
-    uint32_t lastTemp = 0U;
+    uint32_t lastPrint = 0U;
+    uint32_t mm = 0U;
+    bool     haveDist = false;
     uint32_t clk;
 
     BOARD_InitBootPins();
@@ -25,6 +28,7 @@ int main(void)
     Uart_Init();
     Sw2_Init();
     bool tempOk = Temp_Init();
+    Sonar_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
@@ -33,22 +37,38 @@ int main(void)
     {
         uint32_t now = Tick_GetMs();
         uint8_t b;
+        uint32_t m;
 
         Temp_Service(now);
+        Sonar_Service(now, Temp_GetCentiC());
+
+        if (Sonar_Take(&m))
+        {
+            mm = m;
+            haveDist = true;
+        }
 
         if (Time_Due(now, &last, 1000U))
         {
             Uart_Printf("ms=%lu\r\n", (unsigned long)now);
         }
-        if (Time_Due(now, &lastTemp, 2000U))
+        if (Time_Due(now, &lastPrint, 500U))
         {
-            int32_t c = Temp_GetCentiC();
-            int32_t a = (c < 0) ? -c : c;
-            Uart_Printf("T=%s%ld.%02ld C  valida=%u  errores=%lu\r\n",
-                        (c < 0) ? "-" : "",
-                        (long)(a / 100), (long)(a % 100),
-                        (unsigned)Temp_IsValid(),
-                        (unsigned long)Temp_ErrorCount());
+            if (haveDist)
+            {
+                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  T=%ld\r\n",
+                            (unsigned long)(mm / 10U), (unsigned long)(mm % 10U),
+                            (unsigned long)Sonar_LastPulseUs(),
+                            (unsigned long)Sonar_TimeoutCount(),
+                            (unsigned long)Sonar_RangeErrorCount(),
+                            (long)(Temp_GetCentiC() / 100));
+            }
+            else
+            {
+                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu\r\n",
+                            (unsigned long)Sonar_TimeoutCount(),
+                            (unsigned long)Sonar_RangeErrorCount());
+            }
         }
         if (Sw2_Service(now))
         {
