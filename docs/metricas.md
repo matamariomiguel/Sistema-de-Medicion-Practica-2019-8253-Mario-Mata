@@ -1,10 +1,13 @@
-# Métricas
+# Pruebas de aceptación
 
-| ID | Métrica | Meta | Mínimo | Resultado | Datos |
-|---|---|---|---|---|---|
-| M1 | Exactitud de distancia (10, 50, 100 y 200 cm) | ≤ 1 cm | ≤ 3 cm | | |
-| M2 | Repetibilidad (20 lecturas a 50 cm) | ≤ 1 cm | ≤ 3 cm | | |
-| M3 | Tasa de medición en MANUAL | ≥ 15 Hz | ≥ 10 Hz | | |
-| M4 | Error angular (10 idas y vueltas) | ≤ 1° | ≤ 3° | | |
-| M5 | Tiempo de barrido de 0° a 180° | ≤ 10 s | ≤ 20 s | | |
-| M6 | Robustez UART (50 comandos) | 100 % | ≥ 95 % | | |
+| Prueba | Resultado | Evidencia |
+|---|---|---|
+| PA-1 Arranque (`SonarStep` 1 s, motor 0°, MANUAL) | Pasa | `evidencias/PA-1_arranque_SonarStep.jpg` |
+| PA-2 Teclado y motor (ángulo + `#`, 200 rechazado con ERR 2) | Pasa | `evidencias/PA-2_terminal.txt`, fotos |
+| PA-3 Distancia real | No realizada: HC-SR04 dañado | |
+| PA-4 Sin eco (`D:---.-cm`, `---` por UART, sigue en MANUAL) | Pasa | `evidencias/PA-4_sin_eco.jpg` |
+| PA-5 Alarma por distancia del sonar | No realizada: HC-SR04 dañado | |
+| PA-6 Alarma (tono DAC + LED rojo) con el sensor IR | COMPLETAR | `evidencias/PA-6_terminal.txt` |
+| PA-7 SW2 durante el barrido: motor detenido, FALLA, salida con `*`/`RESET` | Pasa | `evidencias/PA-7_*` |
+| FALLA por 5 lecturas sin eco | Pasa | `evidencias/FALLA_sin_eco_terminal.txt` |
+| TMR-01 captura de hardware (500 µs generados / 500 µs medidos) | Pasa | `evidencias/TMR-01_captura_hw.txt` |
