@@ -1,6 +1,7 @@
 #include "sw2_app.h"
 #include "app_config.h"
 #include "app_time.h"
+#include "motor_app.h"
 #include "fsl_gpio.h"
 #include "fsl_clock.h"
 #include "fsl_reset.h"
@@ -13,7 +14,7 @@ static uint32_t s_count  = 0U;
 static uint32_t s_lastMs = 0U;
 static bool     s_first  = true;
 
-/* ISR: limpia todos los flags del puerto y avisa. Nada mas. */
+/* ISR: limpia los flags, detiene el motor de inmediato y avisa al bucle principal */
 void APP_SW2_IRQHandler(void)
 {
     uint32_t flags = GPIO_GpioGetInterruptFlags(APP_SW2_GPIO);
@@ -22,6 +23,7 @@ void APP_SW2_IRQHandler(void)
         GPIO_GpioClearInterruptFlags(APP_SW2_GPIO, flags);
         if ((flags & (1UL << APP_SW2_PIN)) != 0U)
         {
+            Motor_StopNow();
             s_pending = 1U;
         }
     }

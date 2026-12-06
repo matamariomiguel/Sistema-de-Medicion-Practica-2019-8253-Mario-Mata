@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "board.h"
 #include "peripherals.h"
@@ -13,22 +14,40 @@
 #include "temp_app.h"
 #include "sonar_app.h"
 #include "keypad_app.h"
-#include "adc_app.h"
-#include "dac_app.h"
 #include "lcd_app.h"
 #include "motor_app.h"
 
+static void Show(uint8_t row, const char *t)
+{
+    char b[24];
+
+    (void)snprintf(b, sizeof(b), "%-16.16s", t);
+    (void)Lcd_Print(row, b);
+}
+
+static void GoTo(uint32_t deg)
+{
+    if (Motor_GoToDeg(deg))
+    {
+        Uart_Printf("GOTO %lu: OK\r\n", (unsigned long)deg);
+    }
+    else
+    {
+        Uart_Printf("ERR 2: angulo fuera de rango (0 a 180)\r\n");
+    }
+}
+
 int main(void)
 {
-    uint32_t last = 0U;
-    uint32_t lastPrint = 0U;
-    uint32_t lastAdc = 0U;
     uint32_t lastLcd = 0U;
+    uint32_t lastBeat = 0U;
     uint32_t mm = 0U;
     bool     haveDist = false;
-    char     lastKey = '-';
+    char     buf[4] = "";
+    uint8_t  len = 0U;
     uint32_t clk;
     bool     tempOk;
+    uint8_t  b;
 
     BOARD_InitBootPins();
     BOARD_InitBootClocks();
@@ -41,33 +60,19 @@ int main(void)
     tempOk = Temp_Init();
     Sonar_Init();
     Keypad_Init();
-    Adc_Init();
-    Dac_Init();
     Motor_Init();
     Lcd_Init();
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
-    if (Lcd_Address() != 0U)
-    {
-        Uart_Printf("LCD I2C: responde en 0x%02X\r\n", (unsigned)Lcd_Address());
-    }
-    else
-    {
-        Uart_Printf("LCD I2C: NO RESPONDE (revisa SDA/SCL, GND y 5V)\r\n");
-    }
-    Uart_Printf("Teclas: A/B/C=motor, 0-9=DAC, *=TRIG alto, #=TRIG bajo, D=salir prueba sonar. SW2 detiene el motor.\r\n");
+    Uart_Printf("Teclas: digitos+# = ir a ese angulo, * borra, A=0, B=90, C=180, D=parar. SW2 detiene el motor.\r\n");
 
     while (1)
     {
         uint32_t now = Tick_GetMs();
         uint32_t m;
-        uint8_t b;
 
-        /* Temp_Service(now);  desactivado para que no interrumpa a la LCD en el mismo bus */
         Sonar_Service(now, Temp_GetCentiC());
-        Adc_Service(now);
-        Motor_Service(now);
         Lcd_Service(now);
 
         if (Sonar_Take(&m))
@@ -79,120 +84,112 @@ int main(void)
         if (Keypad_Service(now))
         {
             char k = Keypad_LastKey();
-            lastKey = k;
-            Uart_Printf("TECLA: %c  (total=%lu)\r\n", k, (unsigned long)Keypad_PressCount());
+
             if ((k >= '0') && (k <= '9'))
             {
-                Dac_SetMillivolts((uint32_t)(k - '0') * 330U);
-                Uart_Printf("DAC=%lu mV\r\n", (unsigned long)Dac_Millivolts());
-            }
-            else if (k == 'A')
-            {
-                Motor_Start(1);
-                Uart_Printf("MOTOR: adelante\r\n");
-            }
-            else if (k == 'B')
-            {
-                Motor_Start(-1);
-                Uart_Printf("MOTOR: atras\r\n");
-            }
-            else if (k == 'C')
-            {
-                Motor_Stop();
-                Uart_Printf("MOTOR: detenido (tecla C)\r\n");
+                if (len < 3U)
+                {
+                    buf[len] = k;
+                    len++;
+                    buf[len] = '\0';
+                }
             }
             else if (k == '*')
             {
-                Sonar_TestTrig(true);
-                Uart_Printf("PRUEBA TRIG=1  ECHO nivel=%u  bordes=%lu\r\n",
-                            (unsigned)Sonar_EchoLevel(), (unsigned long)Sonar_EdgeCount());
+                len = 0U;
+                buf[0] = '\0';
             }
             else if (k == '#')
             {
-                Sonar_TestTrig(false);
-                Uart_Printf("PRUEBA TRIG=0  ECHO nivel=%u  bordes=%lu\r\n",
-                            (unsigned)Sonar_EchoLevel(), (unsigned long)Sonar_EdgeCount());
+                if (len > 0U)
+                {
+                    GoTo((uint32_t)atoi(buf));
+                }
+                len = 0U;
+                buf[0] = '\0';
+            }
+            else if (k == 'A')
+            {
+                GoTo(0U);
+            }
+            else if (k == 'B')
+            {
+                GoTo(90U);
+            }
+            else if (k == 'C')
+            {
+                GoTo(180U);
             }
             else if (k == 'D')
             {
-                Sonar_TestExit();
-                Uart_Printf("PRUEBA terminada: el sonar vuelve a medir\r\n");
+                Motor_StopNow();
+                Uart_Printf("MOTOR: detenido (tecla D)\r\n");
             }
             else
             {
-                /* otras teclas: sin accion */
+                /* otras teclas sin accion */
             }
+        }
+
+        if (Motor_TakeArrived())
+        {
+            uint32_t a = Motor_AngleDeg10();
+            Uart_Printf("MOTOR: llego a %lu.%lu grados (pasos=%ld)\r\n",
+                        (unsigned long)(a / 10U), (unsigned long)(a % 10U),
+                        (long)Motor_PositionSteps());
         }
 
         if (Sw2_Service(now))
         {
-            Motor_Stop();
-            Uart_Printf("SW2 #%lu: motor detenido\r\n", (unsigned long)Sw2_Count());
+            uint32_t a = Motor_AngleDeg10();
+            Uart_Printf("SW2 #%lu: motor detenido en %lu.%lu grados\r\n",
+                        (unsigned long)Sw2_Count(),
+                        (unsigned long)(a / 10U), (unsigned long)(a % 10U));
         }
 
         if (Time_Due(now, &lastLcd, 500U))
         {
-            char l0[20];
-            char l1[20];
-            int32_t st = Motor_State();
-            char sc = (st > 0) ? 'F' : ((st < 0) ? 'R' : 'S');
+            char t[24];
+            uint32_t a = Motor_AngleDeg10();
 
-            (void)snprintf(l0, sizeof(l0), "ADC=%4lu mV M=%c", (unsigned long)Adc_Millivolts(), sc);
+            (void)snprintf(t, sizeof(t), "ANG:%3lu.%lu IN:%-3s",
+                           (unsigned long)(a / 10U), (unsigned long)(a % 10U), buf);
+            Show(0U, t);
             if (haveDist)
             {
-                (void)snprintf(l1, sizeof(l1), "D=%lu.%lucm K=%c",
-                               (unsigned long)(mm / 10U), (unsigned long)(mm % 10U), lastKey);
+                (void)snprintf(t, sizeof(t), "D:%lu.%lucm",
+                               (unsigned long)(mm / 10U), (unsigned long)(mm % 10U));
             }
             else
             {
-                (void)snprintf(l1, sizeof(l1), "DAC=%4lu K=%c",
-                               (unsigned long)Dac_Millivolts(), lastKey);
+                (void)snprintf(t, sizeof(t), "D:---.-cm");
             }
-            (void)Lcd_Print(0U, l0);
-            (void)Lcd_Print(1U, l1);
+            Show(1U, t);
         }
 
-        if (Time_Due(now, &last, 1000U))
+        if (Time_Due(now, &lastBeat, 1000U))
         {
-            Uart_Printf("ms=%lu  lcd_err=%lu  pasos=%lu\r\n",
-                        (unsigned long)now, (unsigned long)Lcd_ErrorCount(), (unsigned long)Motor_Steps());
-        }
+            uint32_t a = Motor_AngleDeg10();
 
-        if (Time_Due(now, &lastAdc, 500U))
-        {
-            Uart_Printf("ADC=%lu mV  (raw=%lu)\r\n",
-                        (unsigned long)Adc_Millivolts(), (unsigned long)Adc_Raw());
-        }
-
-        if (Time_Due(now, &lastPrint, 2000U))
-        {
             if (haveDist)
             {
-                Uart_Printf("D=%lu.%lu cm  pulso=%lu us  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
-                            (unsigned long)(mm / 10U), (unsigned long)(mm % 10U),
-                            (unsigned long)Sonar_LastPulseUs(),
-                            (unsigned long)Sonar_TimeoutCount(),
-                            (unsigned long)Sonar_RangeErrorCount(),
-                            (unsigned long)Sonar_EdgeCount(),
-                            (unsigned)Sonar_EchoLevel());
+                Uart_Printf("ang=%lu.%lu  mueve=%u  dist=%lu.%lu cm\r\n",
+                            (unsigned long)(a / 10U), (unsigned long)(a % 10U),
+                            (unsigned)Motor_IsMoving(),
+                            (unsigned long)(mm / 10U), (unsigned long)(mm % 10U));
             }
             else
             {
-                Uart_Printf("D=--  sin_eco=%lu  fuera_rango=%lu  bordes=%lu  nivel=%u\r\n",
-                            (unsigned long)Sonar_TimeoutCount(),
-                            (unsigned long)Sonar_RangeErrorCount(),
-                            (unsigned long)Sonar_EdgeCount(),
-                            (unsigned)Sonar_EchoLevel());
+                Uart_Printf("ang=%lu.%lu  mueve=%u  dist=---\r\n",
+                            (unsigned long)(a / 10U), (unsigned long)(a % 10U),
+                            (unsigned)Motor_IsMoving());
             }
         }
 
+        while (Uart_ReadByte(&b))
         {
-            uint8_t rb;
-            while (Uart_ReadByte(&rb))
-            {
-                char s[2] = { (char)rb, '\0' };
-                Uart_Puts(s);
-            }
+            char s[2] = { (char)b, '\0' };
+            Uart_Puts(s);
         }
         Uart_TxService();
     }
