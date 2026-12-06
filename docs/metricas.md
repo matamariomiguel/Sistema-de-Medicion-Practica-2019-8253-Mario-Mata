@@ -11,3 +11,6 @@
 | PA-7 SW2 durante el barrido: motor detenido, FALLA, salida con `*`/`RESET` | Pasa | `evidencias/PA-7_*` |
 | FALLA por 5 lecturas sin eco | Pasa | `evidencias/FALLA_sin_eco_terminal.txt` |
 | TMR-01 captura de hardware (500 µs generados / 500 µs medidos) | Pasa | `evidencias/TMR-01_captura_hw.txt` |
+
+
+las demas evidencias subidas en video
