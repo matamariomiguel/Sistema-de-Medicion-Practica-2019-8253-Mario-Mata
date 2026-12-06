@@ -3,6 +3,7 @@
 
 #include "app_core.h"
 #include "app_config.h"
+#include "app_params.h"
 #include "app_time.h"
 #include "tick_app.h"
 #include "uart_app.h"
@@ -13,11 +14,14 @@
 #include "lcd_app.h"
 #include "motor_app.h"
 #include "ir_app.h"
+#include "adc_app.h"
+#include "dac_app.h"
 
 /* ---- Estado de la aplicacion ---- */
 static uint32_t s_lastPrint = 0U;
 static uint32_t s_lastDiag  = 0U;
 static uint32_t s_lastLcd   = 0U;
+static uint32_t s_lastDac   = 0U;
 static uint32_t s_mm        = 0U;
 static bool     s_haveDist  = false;
 static char     s_entry[5]  = {0};
@@ -111,6 +115,10 @@ static void PrintSonarDiag(void)
                 (unsigned long)Sonar_TimeoutCount(),
                 (unsigned long)Sonar_RangeErrorCount(),
                 (unsigned long)Sonar_LastPulseUs());
+    Uart_Printf("ADC: prom=%lu mV  umbral=%lu cm  DAC=%lu mV\r\n",
+                (unsigned long)Adc_Millivolts(),
+                (unsigned long)Adc_ThresholdCm(),
+                (unsigned long)Dac_Millivolts());
 }
 
 static void UpdateLcd(void)
@@ -148,6 +156,8 @@ void App_Init(void)
     Sonar_Init();
     Keypad_Init();
     Ir_Init();
+    Adc_Init();
+    Dac_Init();
     Motor_Init();
     Lcd_Init();
 
@@ -173,11 +183,19 @@ void App_Service(uint32_t nowMs)
     Sonar_Service(nowMs, Temp_GetCentiC());
     Lcd_Service(nowMs);
     Ir_Service(nowMs);
+    Adc_Service(nowMs);
+    Dac_ToneService(nowMs);
 
     if (Sonar_Take(&m))
     {
         s_mm = m;
         s_haveDist = true;
+    }
+
+    /* PRUEBA: el DAC sigue al umbral del potenciometro (1.0 V = 100 cm), cada 100 ms */
+    if (Time_Due(nowMs, &s_lastDac, 100U))
+    {
+        Dac_SetDistanceCm(s_haveDist ? ((s_mm + 5U) / 10U) : Adc_ThresholdCm());
     }
 
     if (Motor_TakeArrived())
@@ -193,6 +211,15 @@ void App_Service(uint32_t nowMs)
         Uart_Printf("IR: %s (cambios=%lu)\r\n",
                     Ir_Detected() ? "OBJETO detectado" : "libre",
                     (unsigned long)Ir_ChangeCount());
+        /* PRUEBA: tono mientras el IR detecta */
+        if (Ir_Detected())
+        {
+            Dac_ToneStart();
+        }
+        else
+        {
+            Dac_ToneStop();
+        }
     }
 
     if (Keypad_Service(nowMs))
