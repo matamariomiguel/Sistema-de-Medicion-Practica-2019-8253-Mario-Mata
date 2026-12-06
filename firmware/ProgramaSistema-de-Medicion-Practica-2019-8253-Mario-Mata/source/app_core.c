@@ -12,7 +12,6 @@
 #include "keypad_app.h"
 #include "lcd_app.h"
 #include "motor_app.h"
-#include "ir_app.h"
 #include "adc_app.h"
 #include "dac_app.h"
 #include "rgb_app.h"
@@ -39,7 +38,6 @@ void App_Init(void)
     tempOk = Temp_Init();
     Sonar_Init();
     Keypad_Init();
-    Ir_Init();
     Adc_Init();
     Dac_Init();
     Rgb_Init();
@@ -51,14 +49,7 @@ void App_Init(void)
 
     Uart_Printf("SonarStep: CTIMER0=%lu Hz\r\n", (unsigned long)clk);
     Uart_Printf("I2C P3T1755: %s\r\n", tempOk ? "responde" : "SIN RESPUESTA");
-    if (Lcd_Address() != 0U)
-    {
-        Uart_Printf("LCD I2C: responde en 0x%02X\r\n", (unsigned)Lcd_Address());
-    }
-    else
-    {
-        Uart_Printf("LCD I2C: NO RESPONDE (revisa SDA/SCL, GND y 5V)\r\n");
-    }
+    Uart_Printf("LCD HD44780: 4 bits por GPIO (RS=P4_2 E=P4_3 D4..D7=P4_4..P4_7)\r\n");
     if (Modes_IsSim())
     {
         Uart_Printf("AVISO: DISTANCIA SIMULADA con el potenciometro (APP_SIM_DIST_FROM_POT=1)\r\n");
@@ -81,7 +72,6 @@ void App_Service(uint32_t nowMs)
         Temp_Service(nowMs);
     }
     Adc_Service(nowMs);
-    Ir_Service(nowMs);
     Lcd_Service(nowMs);
     Dac_ToneService(nowMs);
 

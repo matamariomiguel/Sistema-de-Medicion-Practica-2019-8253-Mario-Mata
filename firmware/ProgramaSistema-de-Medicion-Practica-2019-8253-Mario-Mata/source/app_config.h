@@ -34,21 +34,22 @@
 #define APP_SCAN_STEP_DEG     5U
 
 /* ===== HC-SR04 ===== */
-/* TRIG: P3_31 = J1 pin 10 (D4) */
+/* TRIG: P3_22 = J8 pin 6 */
 #define APP_TRIG_GPIO         GPIO3
 #define APP_TRIG_PORT         PORT3
-#define APP_TRIG_PIN          31U
+#define APP_TRIG_PIN          22U
 
-/* ECHO: P3_1 = J1 pin 6 (D2), por el divisor de 1k/2k */
-#define APP_ECHO_GPIO         GPIO3
-#define APP_ECHO_PORT         PORT3
-#define APP_ECHO_PIN          1U
-#define APP_ECHO_IRQn         GPIO3_IRQn
-#define APP_ECHO_IRQHandler   GPIO3_IRQHandler
-#define APP_ECHO_PORT_CLK     kCLOCK_GatePORT3
-#define APP_ECHO_GPIO_CLK     kCLOCK_GateGPIO3
-#define APP_ECHO_PORT_RST     kPORT3_RST_SHIFT_RSTn
-#define APP_ECHO_GPIO_RST     kGPIO3_RST_SHIFT_RSTn
+/* ECHO: P1_8 = J8 pin 4 (CT_INP8, ALT4), por el divisor de 1k/2k */
+#define APP_ECHO_GPIO         GPIO1
+#define APP_ECHO_PORT         PORT1
+#define APP_ECHO_PIN          8U
+#define APP_ECHO_IRQn         GPIO1_IRQn
+#define APP_ECHO_IRQHandler   GPIO1_IRQHandler
+#define APP_ECHO_PORT_CLK     kCLOCK_GatePORT1
+#define APP_ECHO_GPIO_CLK     kCLOCK_GateGPIO1
+#define APP_ECHO_PORT_RST     kPORT1_RST_SHIFT_RSTn
+#define APP_ECHO_GPIO_RST     kGPIO1_RST_SHIFT_RSTn
+
 
 /* Modo de medicion del ECHO:
    0 = interrupcion de GPIO en ambos flancos + lectura del contador de CTIMER1 (funciona)

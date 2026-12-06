@@ -63,7 +63,7 @@ static void CmdMode(const char *arg)
 
     if ((cur == MODE_FAULT) || (cur == MODE_WELCOME))
     {
-        Err(3);
+        Err(1);
         return;
     }
     if (Modes_Set(m))
@@ -72,7 +72,7 @@ static void CmdMode(const char *arg)
     }
     else
     {
-        Err(3);
+        Err(1);
     }
 }
 

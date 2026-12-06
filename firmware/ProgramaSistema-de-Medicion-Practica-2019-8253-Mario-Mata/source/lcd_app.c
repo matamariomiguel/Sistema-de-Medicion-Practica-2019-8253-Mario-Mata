@@ -2,19 +2,26 @@
 #include <stdbool.h>
 
 #include "fsl_device_registers.h"
-#include "fsl_lpi2c.h"
+#include "fsl_clock.h"
+#include "fsl_reset.h"
+#include "fsl_gpio.h"
 
 #include "app_time.h"
 #include "lcd_app.h"
 
-#define LCD_Q_SIZE     128U
-#define LCD_Q_MASK     (LCD_Q_SIZE - 1U)
-#define LCD_COLS       16U
+/* ---- Pines del LCD (todos en el puerto 4) ---- */
+#define LCD_GPIO        GPIO4
+#define LCD_PORT        PORT4
+#define LCD_PIN_RS      2U
+#define LCD_PIN_E       3U
+#define LCD_PIN_D4      4U
+#define LCD_PIN_D5      5U
+#define LCD_PIN_D6      6U
+#define LCD_PIN_D7      7U
 
-/* Mapeo habitual del PCF8574: P0=RS P1=RW P2=E P3=luz P4..P7=D4..D7 */
-#define PCF_RS   0x01U
-#define PCF_E    0x04U
-#define PCF_BL   0x08U
+#define LCD_Q_SIZE      128U
+#define LCD_Q_MASK      (LCD_Q_SIZE - 1U)
+#define LCD_COLS        16U
 
 enum { K_NIB = 0, K_CMD = 1, K_DATA = 2 };
 
@@ -27,34 +34,36 @@ static uint32_t s_count = 0U;
 
 static uint32_t s_lastMs = 0U;
 static uint32_t s_curWait = 30U;
-static uint32_t s_errors = 0U;
-static uint8_t  s_addr = 0U;
 
-static bool Lcd_Probe(uint8_t addr)
+/* Espera de ~1 us para el ancho del pulso E (el HD44780 pide >= 450 ns).
+   Es un lazo de unos cientos de ciclos, muy por debajo de 1 ms. */
+static void Lcd_ShortDelay(void)
 {
-    status_t st = LPI2C_MasterStart(LPI2C0, addr, kLPI2C_Write);
-    (void)LPI2C_MasterStop(LPI2C0);
-    return (st == kStatus_Success);
+    volatile uint32_t i;
+
+    for (i = 0U; i < 40U; i++)
+    {
+        __NOP();
+    }
 }
 
-static void Lcd_I2cWrite(const uint8_t *buf, uint32_t len)
+static void Lcd_Pin(uint32_t pin, uint32_t level)
 {
-    status_t st;
+    GPIO_PinWrite(LCD_GPIO, pin, (uint8_t)level);
+}
 
-    if (s_addr == 0U)
-    {
-        return;
-    }
-    st = LPI2C_MasterStart(LPI2C0, s_addr, kLPI2C_Write);
-    if (st == kStatus_Success)
-    {
-        st = LPI2C_MasterSend(LPI2C0, (void *)buf, len);
-    }
-    if (st != kStatus_Success)
-    {
-        s_errors++;
-    }
-    (void)LPI2C_MasterStop(LPI2C0);
+/* Pone un nibble en D4..D7 y da el pulso en E */
+static void Lcd_WriteNibble(uint8_t nib)
+{
+    Lcd_Pin(LCD_PIN_D4, (uint32_t)((nib >> 0U) & 1U));
+    Lcd_Pin(LCD_PIN_D5, (uint32_t)((nib >> 1U) & 1U));
+    Lcd_Pin(LCD_PIN_D6, (uint32_t)((nib >> 2U) & 1U));
+    Lcd_Pin(LCD_PIN_D7, (uint32_t)((nib >> 3U) & 1U));
+    Lcd_ShortDelay();
+    Lcd_Pin(LCD_PIN_E, 1U);
+    Lcd_ShortDelay();
+    Lcd_Pin(LCD_PIN_E, 0U);
+    Lcd_ShortDelay();
 }
 
 static bool Lcd_Push(uint8_t kind, uint8_t val, uint8_t waitMs)
@@ -71,6 +80,16 @@ static bool Lcd_Push(uint8_t kind, uint8_t val, uint8_t waitMs)
     return true;
 }
 
+static void Lcd_InitPin(uint32_t pin)
+{
+    gpio_pin_config_t cfg;
+
+    LCD_PORT->PCR[pin] = PORT_PCR_MUX(0U);
+    cfg.pinDirection = kGPIO_DigitalOutput;
+    cfg.outputLogic = 0U;
+    GPIO_PinInit(LCD_GPIO, pin, &cfg);
+}
+
 void Lcd_Init(void)
 {
     s_head = 0U;
@@ -78,21 +97,18 @@ void Lcd_Init(void)
     s_count = 0U;
     s_lastMs = 0U;
     s_curWait = 30U;     /* espera inicial tras encender */
-    s_errors = 0U;
 
-    /* detectar la direccion del modulo */
-    if (Lcd_Probe(0x27U))
-    {
-        s_addr = 0x27U;
-    }
-    else if (Lcd_Probe(0x3FU))
-    {
-        s_addr = 0x3FU;
-    }
-    else
-    {
-        s_addr = 0U;
-    }
+    CLOCK_EnableClock(kCLOCK_GatePORT4);
+    CLOCK_EnableClock(kCLOCK_GateGPIO4);
+    RESET_ReleasePeripheralReset(kPORT4_RST_SHIFT_RSTn);
+    RESET_ReleasePeripheralReset(kGPIO4_RST_SHIFT_RSTn);
+
+    Lcd_InitPin(LCD_PIN_RS);
+    Lcd_InitPin(LCD_PIN_E);
+    Lcd_InitPin(LCD_PIN_D4);
+    Lcd_InitPin(LCD_PIN_D5);
+    Lcd_InitPin(LCD_PIN_D6);
+    Lcd_InitPin(LCD_PIN_D7);
 
     /* secuencia de inicio HD44780 en modo de 4 bits (sin bloquear) */
     (void)Lcd_Push(K_NIB, 0x03U, 5U);
@@ -110,7 +126,6 @@ void Lcd_Service(uint32_t nowMs)
 {
     uint8_t kind;
     uint8_t val;
-    uint8_t buf[6];
 
     if (s_count == 0U)
     {
@@ -129,24 +144,14 @@ void Lcd_Service(uint32_t nowMs)
 
     if (kind == K_NIB)
     {
-        uint8_t d = (uint8_t)(((val & 0x0FU) << 4U) | PCF_BL);
-        buf[0] = d;
-        buf[1] = (uint8_t)(d | PCF_E);
-        buf[2] = d;
-        Lcd_I2cWrite(buf, 3U);
+        Lcd_Pin(LCD_PIN_RS, 0U);
+        Lcd_WriteNibble((uint8_t)(val & 0x0FU));
     }
     else
     {
-        uint8_t rs = (kind == K_DATA) ? PCF_RS : 0U;
-        uint8_t hi = (uint8_t)((val & 0xF0U) | PCF_BL | rs);
-        uint8_t lo = (uint8_t)(((val & 0x0FU) << 4U) | PCF_BL | rs);
-        buf[0] = hi;
-        buf[1] = (uint8_t)(hi | PCF_E);
-        buf[2] = hi;
-        buf[3] = lo;
-        buf[4] = (uint8_t)(lo | PCF_E);
-        buf[5] = lo;
-        Lcd_I2cWrite(buf, 6U);
+        Lcd_Pin(LCD_PIN_RS, (kind == K_DATA) ? 1U : 0U);
+        Lcd_WriteNibble((uint8_t)(val >> 4U));
+        Lcd_WriteNibble((uint8_t)(val & 0x0FU));
     }
     s_lastMs = nowMs;
 }
@@ -180,10 +185,5 @@ bool Lcd_Print(uint8_t row, const char *text)
 
 uint32_t Lcd_ErrorCount(void)
 {
-    return s_errors;
-}
-
-uint8_t Lcd_Address(void)
-{
-    return s_addr;
+    return 0U;
 }

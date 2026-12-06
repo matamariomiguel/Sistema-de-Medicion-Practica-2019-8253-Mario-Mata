@@ -20,8 +20,8 @@
    SONAR_HW_CAPTURE = 0: interrupcion de GPIO en ambos flancos (modo de respaldo).
    --------------------------------------------------------------------------- */
 #define SONAR_HW_CAPTURE     1U
-#define SONAR_CT_INP         17U   /* P3_1 = CT_INP17 (tabla de ConfigTools > Pins) */
-#define SONAR_ALT_DEFAULT    4U    /* ALT de P3_1 para CT_INP17; el autotest lo confirma */
+#define SONAR_CT_INP         8U    /* P1_8 = CT_INP8 (tabla de ConfigTools > Pins) */
+#define SONAR_ALT_DEFAULT    4U    /* ALT de P1_8 para CT_INP8; el autotest lo confirma */
 
 #define SONAR_TIMER          CTIMER1
 #define SONAR_PERIOD_MS      60U      /* tiempo entre disparos */

@@ -11,7 +11,6 @@
 #include "temp_app.h"
 #include "adc_app.h"
 #include "dac_app.h"
-#include "ir_app.h"
 #include "rgb_app.h"
 
 typedef enum
@@ -239,7 +238,7 @@ int Modes_GoTo(uint32_t deg)
 {
     if (s_mode != MODE_MANUAL)
     {
-        return 3;
+        return 1;
     }
     if (deg > 180U)
     {
@@ -381,10 +380,6 @@ static void AlarmService(void)
     bool a = false;
 
     if (s_have && (s_mm < (thr * 10U)))
-    {
-        a = true;
-    }
-    if ((APP_IR_TRIGGERS_ALARM != 0U) && Ir_Detected())
     {
         a = true;
     }
