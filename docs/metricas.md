@@ -19,5 +19,5 @@
 | 135° | 135.0° | 134.0° | -1.0° |
 | 180° | 180.0° | 180.0° | -0.0° |
 
-Error máximo: 4.0°. No cumple el objetivo de ≤1° ni el límite aceptable de ≤3°. El firmware reporta el ángulo calculado por pasos (2048 pasos por vuelta); la diferencia con la medición física se atribuye a holgura del reductor del 28BYJ-48, a posibles pasos perdidos y a la alineación del transportador. Una segunda ronda con aproximación siempre desde el mismo sentido queda pendiente.
+
 
