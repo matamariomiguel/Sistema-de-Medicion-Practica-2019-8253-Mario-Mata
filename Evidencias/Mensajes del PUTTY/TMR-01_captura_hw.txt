@@ -1,0 +1,21 @@
+EVIDENCIA TMR-01 - Captura por hardware del ancho del pulso ECHO
+Fecha: 2026-12-06
+Placa: FRDM-MCXA156 (MCXA156VLL), UART de consola 115200 8N1
+
+Configuracion de la prueba
+- Sensor HC-SR04 desconectado.
+- Puente de un cable entre TRIG (P3_31, J1 pin 10, D4) y ECHO (P3_1, J1 pin 6, D2).
+- CTIMER1 como contador libre a 1 MHz (resolucion 1 us).
+- Entrada de captura: CT_INP17 (pin P3_1, ALT 4) conectada por INPUTMUX a CAPTSEL0 y CAPTSEL1.
+- Canal 0 captura el flanco de subida y el canal 1 el flanco de bajada; el ancho es CR1 - CR0.
+- Autotest: pulso de 500 us en TRIG, prueba los ALT 1 a 15 del pin ECHO y verifica tambien la interrupcion.
+
+Salida del programa por la consola serie
+TMR-01: ECHO medido por captura de hardware (CTIMER1), pin ECHO ALT=4
+TMR-01: puente TRIG-ECHO por GPIO: DETECTADO; ECHO leido con TRIG=1: 1, con TRIG=0: 0; ALT con flancos (mascara hex): 0x10
+TMR-01: autotest OK, ALT=4, ancho medido=500 us (pulso de 500 us), interrupcion OK
+
+Resultado
+- Pulso generado: 500 us. Ancho medido por captura: 500 us. Error: 0 us.
+- Solo el ALT 4 llevo flancos al CTIMER (mascara 0x10), lo que confirma que CT_INP17 esta en ALT 4 de P3_1.
+- Cumple TMR-01: el ancho del ECHO se mide con el modo de captura del CTIMER, a 1 us de resolucion.

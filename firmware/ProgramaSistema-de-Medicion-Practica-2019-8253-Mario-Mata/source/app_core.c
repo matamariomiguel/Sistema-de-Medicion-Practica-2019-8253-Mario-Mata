@@ -21,6 +21,12 @@
 #include "app_ui.h"
 
 static bool s_tempNoticed = false;
+static bool s_tmrNoticed = false;
+#if (APP_SONAR_SELFTEST == 1U)
+static bool s_selfWire = false;
+static int32_t s_selfAlt = -1;
+static uint32_t s_selfW = 0U;
+#endif
 
 void App_Init(void)
 {
@@ -59,6 +65,12 @@ void App_Init(void)
     }
     Uart_Printf("Teclas: A=MANUAL B=BARRIDO C=ALARMA D=FALLA, digitos+# = angulo, * = borrar/salir de FALLA\r\n");
     Uart_Printf("UART: MODE MAN|SCAN|ALARM, GOTO <deg>, MEAS, TEMP, STATUS, STOP, RESET\r\n");
+#if (APP_SONAR_SELFTEST == 1U)
+    /* El resultado se imprime unos segundos despues del arranque (ver App_Service),
+       porque el terminal puede perder lo que se envia justo al reiniciar. */
+    s_selfWire = Sonar_WiringCheck();
+    s_selfAlt = Sonar_CaptureSelfTest(APP_SONAR_SELFTEST_US, &s_selfW);
+#endif
 }
 
 void App_Service(uint32_t nowMs)
@@ -90,6 +102,31 @@ void App_Service(uint32_t nowMs)
             Uart_Printf("AVISO: temperatura no disponible, usando %d C por defecto\r\n",
                         (int)APP_TEMP_FALLBACK_C);
         }
+    }
+
+    if ((!s_tmrNoticed) && (Time_Elapsed(nowMs, 0U) >= 2500U))
+    {
+        s_tmrNoticed = true;
+        Uart_Printf("TMR-01: ECHO medido por %s, pin ECHO ALT=%lu\r\n",
+                    Sonar_HwCapture() ? "captura de hardware (CTIMER1)" : "interrupcion de GPIO",
+                    (unsigned long)Sonar_EchoAlt());
+#if (APP_SONAR_SELFTEST == 1U)
+        Uart_Printf("TMR-01: puente TRIG-ECHO por GPIO: %s; ECHO leido con TRIG=1: %lu, con TRIG=0: %lu; ALT con flancos (mascara hex): 0x%lX\r\n",
+                    s_selfWire ? "DETECTADO" : "NO DETECTADO",
+                    (unsigned long)(Sonar_WiringLevels() & 1U),
+                    (unsigned long)((Sonar_WiringLevels() >> 1) & 1U),
+                    (unsigned long)Sonar_SelfTestEdges());
+        if (s_selfAlt >= 0)
+        {
+            Uart_Printf("TMR-01: autotest OK, ALT=%ld, ancho medido=%lu us (pulso de %lu us), interrupcion %s\r\n",
+                        (long)s_selfAlt, (unsigned long)s_selfW, (unsigned long)APP_SONAR_SELFTEST_US,
+                        Sonar_SelfTestIsrOk() ? "OK" : "NO DISPARO");
+        }
+        else
+        {
+            Uart_Printf("TMR-01: autotest SIN CAPTURA\r\n");
+        }
+#endif
     }
 
     Uart_TxService();

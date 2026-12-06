@@ -57,4 +57,12 @@
 #define APP_RGB_BLUE_PIN           0U
 #define APP_RGB_ACTIVE_LOW         1U      /* 1: el LED enciende con nivel bajo */
 
+/* ---- Autotest de la captura por hardware (TMR-01) ----
+   1 = al arrancar genera un pulso en TRIG y lo mide por el pin ECHO (requiere un puente
+       TRIG -> ECHO y el sensor desconectado). Con el sensor real puesto, dejar en 0. */
+#ifndef APP_SONAR_SELFTEST
+#define APP_SONAR_SELFTEST       1U
+#endif
+#define APP_SONAR_SELFTEST_US    500U
+
 #endif /* APP_PARAMS_H_ */
