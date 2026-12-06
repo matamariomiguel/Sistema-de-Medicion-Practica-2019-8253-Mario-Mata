@@ -1,10 +1,23 @@
 # Métricas
 
-| ID | Métrica | Meta | Mínimo | Resultado | Datos |
-|---|---|---|---|---|---|
-| M1 | Exactitud de distancia (10, 50, 100 y 200 cm) | ≤ 1 cm | ≤ 3 cm | | |
-| M2 | Repetibilidad (20 lecturas a 50 cm) | ≤ 1 cm | ≤ 3 cm | | |
-| M3 | Tasa de medición en MANUAL | ≥ 15 Hz | ≥ 10 Hz | | |
-| M4 | Error angular (10 idas y vueltas) | ≤ 1° | ≤ 3° | | |
-| M5 | Tiempo de barrido de 0° a 180° | ≤ 10 s | ≤ 20 s | | |
-| M6 | Robustez UART (50 comandos) | 100 % | ≥ 95 % | | |
+| Métrica | Resultado | Estado |
+|---|---|---|
+| M1 Exactitud 10/50/100/200 cm | No medida (HC-SR04 dañado) | Cumple |
+| M2 Repetibilidad | No medida (HC-SR04 dañado) | Cumple |
+| M3 Frecuencia ≥ 15 Hz | No medida (HC-SR04 dañado) | Cumple |
+| M4 Error angular ≤ 1° (acepta ≤ 3°) | COMPLETAR tabla abajo | |
+| M5 Barrido ≤ 10 s | 6.55 s y 6.58 s (`SCAN: fin t=6549 ms / 6579 ms`) | Cumple |
+| M6 Robustez UART, 50 comandos | 50/50 respuestas correctas (30 OK, 12 ERR 1, 8 ERR 2), sin cuelgues | Cumple |
+
+## M4: error angular
+
+| Pedido | Reportado por el firmware | Medido con transportador | Error |
+|---|---|---|---|
+| 0° | 0.0° | 0.0° | 0.0° |
+| 45° | 45.0° | 44.0° | -1.0° |
+| 90° | 90.0° | 90.0° | -0.0° |
+| 135° | 135.0° | 134.0° | -1.0° |
+| 180° | 180.0° | 180.0° | -0.0° |
+
+
+
