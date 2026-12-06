@@ -1,16 +1,20 @@
-# Pruebas de aceptación
+# Métricas
 
-| Prueba | Resultado | Evidencia |
+| Métrica | Resultado | Estado |
 |---|---|---|
-| PA-1 Arranque (`SonarStep` 1 s, motor 0°, MANUAL) | Pasa | `evidencias/PA-1_arranque_SonarStep.jpg` |
-| PA-2 Teclado y motor (ángulo + `#`, 200 rechazado con ERR 2) | Pasa | `evidencias/PA-2_terminal.txt`, fotos |
-| PA-3 Distancia real | No realizada: HC-SR04 dañado | |
-| PA-4 Sin eco (`D:---.-cm`, `---` por UART, sigue en MANUAL) | Pasa | `evidencias/PA-4_sin_eco.jpg` |
-| PA-5 Alarma por distancia del sonar | No realizada: HC-SR04 dañado | |
-| PA-6 Alarma (tono DAC + LED rojo) con el sensor IR | pasa | `evidencias/PA-6_terminal.txt` |
-| PA-7 SW2 durante el barrido: motor detenido, FALLA, salida con `*`/`RESET` | Pasa | `evidencias/PA-7_*` |
-| FALLA por 5 lecturas sin eco | Pasa | `evidencias/FALLA_sin_eco_terminal.txt` |
-| TMR-01 captura de hardware (500 µs generados / 500 µs medidos) | Pasa | `evidencias/TMR-01_captura_hw.txt` |
+| M1 Exactitud 10/50/100/200 cm | No medida (HC-SR04 dañado) | Pendiente |
+| M2 Repetibilidad | No medida (HC-SR04 dañado) | Pendiente |
+| M3 Frecuencia ≥ 15 Hz | No medida (HC-SR04 dañado) | Pendiente |
+| M4 Error angular ≤ 1° (acepta ≤ 3°) | COMPLETAR tabla abajo | |
+| M5 Barrido ≤ 10 s | 6.55 s y 6.58 s (`SCAN: fin t=6549 ms / 6579 ms`) | Cumple |
+| M6 Robustez UART, 50 comandos | 50/50 respuestas correctas (30 OK, 12 ERR 1, 8 ERR 2), sin cuelgues | Cumple |
 
+## M4: error angular
 
-las demas evidencias subidas en video
+| Pedido | Medido ronda 1 | Medido ronda 2 | Error máx. |
+|---|---|---|---|
+| 0° | | | |
+| 45° | | | |
+| 90° | | | |
+| 135° | | | |
+| 180° | | | |
