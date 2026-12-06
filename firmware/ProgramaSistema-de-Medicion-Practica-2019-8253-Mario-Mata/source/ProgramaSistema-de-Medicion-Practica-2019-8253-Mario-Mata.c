@@ -7,8 +7,7 @@
 #include "app_core.h"
 
 int main(void)
-{
-    BOARD_InitBootPins();
+{     BOARD_InitBootPins();
     BOARD_InitBootClocks();
     BOARD_InitBootPeripherals();
     BOARD_InitDebugConsole();

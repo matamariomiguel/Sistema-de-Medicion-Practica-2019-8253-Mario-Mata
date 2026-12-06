@@ -34,21 +34,21 @@
 #define APP_SCAN_STEP_DEG     5U
 
 /* ===== HC-SR04 ===== */
-/* TRIG: P3_22 = J8 pin 6. El cable del TRIG va a ese pin. */
+/* TRIG: P3_31 = J1 pin 10 (D4) */
 #define APP_TRIG_GPIO         GPIO3
 #define APP_TRIG_PORT         PORT3
-#define APP_TRIG_PIN          22U
+#define APP_TRIG_PIN          31U
 
-/* ECHO: P2_5 = J4 pin 4 (A1), por el divisor de 1k/2k */
-#define APP_ECHO_GPIO         GPIO2
-#define APP_ECHO_PORT         PORT2
-#define APP_ECHO_PIN          5U
-#define APP_ECHO_IRQn         GPIO2_IRQn
-#define APP_ECHO_IRQHandler   GPIO2_IRQHandler
-#define APP_ECHO_PORT_CLK     kCLOCK_GatePORT2
-#define APP_ECHO_GPIO_CLK     kCLOCK_GateGPIO2
-#define APP_ECHO_PORT_RST     kPORT2_RST_SHIFT_RSTn
-#define APP_ECHO_GPIO_RST     kGPIO2_RST_SHIFT_RSTn
+/* ECHO: P3_1 = J1 pin 6 (D2), por el divisor de 1k/2k */
+#define APP_ECHO_GPIO         GPIO3
+#define APP_ECHO_PORT         PORT3
+#define APP_ECHO_PIN          1U
+#define APP_ECHO_IRQn         GPIO3_IRQn
+#define APP_ECHO_IRQHandler   GPIO3_IRQHandler
+#define APP_ECHO_PORT_CLK     kCLOCK_GatePORT3
+#define APP_ECHO_GPIO_CLK     kCLOCK_GateGPIO3
+#define APP_ECHO_PORT_RST     kPORT3_RST_SHIFT_RSTn
+#define APP_ECHO_GPIO_RST     kGPIO3_RST_SHIFT_RSTn
 
 /* Modo de medicion del ECHO:
    0 = interrupcion de GPIO en ambos flancos + lectura del contador de CTIMER1 (funciona)
@@ -58,5 +58,17 @@
 #define APP_ECHO_CAPTURE_HW   0U
 #define APP_ECHO_ALT          0U    /* numero ALT del pin que da CT_INPn */
 #define APP_ECHO_CT_INP       0U    /* numero n de CT_INPn */
+
+/* ===== Sensor infrarrojo digital (FC-51): OUT activo en bajo ===== */
+/* P1_14 = J1 pin 16 (D7). Solo se lee por polling, sin interrupcion. */
+#define APP_IR_GPIO           GPIO1
+#define APP_IR_PORT           PORT1
+#define APP_IR_PIN            14U
+#define APP_IR_PORT_CLK       kCLOCK_GatePORT1
+#define APP_IR_GPIO_CLK       kCLOCK_GateGPIO1
+#define APP_IR_PORT_RST       kPORT1_RST_SHIFT_RSTn
+#define APP_IR_GPIO_RST       kGPIO1_RST_SHIFT_RSTn
+
+
 
 #endif /* APP_CONFIG_H */

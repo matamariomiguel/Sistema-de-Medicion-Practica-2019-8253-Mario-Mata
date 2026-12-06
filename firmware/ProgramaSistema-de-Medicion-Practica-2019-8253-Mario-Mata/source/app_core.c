@@ -12,6 +12,7 @@
 #include "keypad_app.h"
 #include "lcd_app.h"
 #include "motor_app.h"
+#include "ir_app.h"
 
 /* ---- Estado de la aplicacion ---- */
 static uint32_t s_lastPrint = 0U;
@@ -88,16 +89,17 @@ static void PrintStatus(void)
 
     if (s_haveDist)
     {
-        Uart_Printf("ang=%lu.%lu  mueve=%d  dist=%lu.%lu\r\n",
+        Uart_Printf("ang=%lu.%lu  mueve=%d  dist=%lu.%lu  ir=%d\r\n",
                     (unsigned long)(a10 / 10U), (unsigned long)(a10 % 10U),
                     (int)Motor_IsMoving(),
-                    (unsigned long)(s_mm / 10U), (unsigned long)(s_mm % 10U));
+                    (unsigned long)(s_mm / 10U), (unsigned long)(s_mm % 10U),
+                    (int)Ir_Detected());
     }
     else
     {
-        Uart_Printf("ang=%lu.%lu  mueve=%d  dist=---\r\n",
+        Uart_Printf("ang=%lu.%lu  mueve=%d  dist=---  ir=%d\r\n",
                     (unsigned long)(a10 / 10U), (unsigned long)(a10 % 10U),
-                    (int)Motor_IsMoving());
+                    (int)Motor_IsMoving(), (int)Ir_Detected());
     }
 }
 
@@ -121,12 +123,13 @@ static void UpdateLcd(void)
                    (unsigned long)(a10 / 10U), (unsigned long)(a10 % 10U), s_entry);
     if (s_haveDist)
     {
-        (void)snprintf(l1, sizeof(l1), "D:%lu.%lucm",
-                       (unsigned long)(s_mm / 10U), (unsigned long)(s_mm % 10U));
+        (void)snprintf(l1, sizeof(l1), "D:%lu.%lucm IR:%d",
+                       (unsigned long)(s_mm / 10U), (unsigned long)(s_mm % 10U),
+                       (int)Ir_Detected());
     }
     else
     {
-        (void)snprintf(l1, sizeof(l1), "D:---.-cm");
+        (void)snprintf(l1, sizeof(l1), "D:---.-cm IR:%d", (int)Ir_Detected());
     }
     (void)Lcd_Print(0U, l0);
     (void)Lcd_Print(1U, l1);
@@ -144,6 +147,7 @@ void App_Init(void)
     tempOk = Temp_Init();
     Sonar_Init();
     Keypad_Init();
+    Ir_Init();
     Motor_Init();
     Lcd_Init();
 
@@ -168,6 +172,7 @@ void App_Service(uint32_t nowMs)
     /* Temp_Service(nowMs);  desactivado: comparte bus con la LCD */
     Sonar_Service(nowMs, Temp_GetCentiC());
     Lcd_Service(nowMs);
+    Ir_Service(nowMs);
 
     if (Sonar_Take(&m))
     {
@@ -181,6 +186,13 @@ void App_Service(uint32_t nowMs)
         Uart_Printf("MOTOR: llego a %lu.%lu grados (pasos=%ld)\r\n",
                     (unsigned long)(a10 / 10U), (unsigned long)(a10 % 10U),
                     (long)Motor_PositionSteps());
+    }
+
+    if (Ir_TakeChanged())
+    {
+        Uart_Printf("IR: %s (cambios=%lu)\r\n",
+                    Ir_Detected() ? "OBJETO detectado" : "libre",
+                    (unsigned long)Ir_ChangeCount());
     }
 
     if (Keypad_Service(nowMs))
