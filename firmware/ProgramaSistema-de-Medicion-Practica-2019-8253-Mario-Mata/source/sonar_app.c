@@ -12,10 +12,6 @@
 #include "app_time.h"
 #include "sonar_app.h"
 
-/* Modo seguro: interrupcion de GPIO + contador CTIMER1 (el que ya funciono) */
-#undef  APP_ECHO_CAPTURE_HW
-#define APP_ECHO_CAPTURE_HW   0U
-
 #define SONAR_TIMER          CTIMER1
 #define SONAR_PERIOD_MS      60U      /* tiempo entre disparos */
 #define SONAR_MAX_WAIT_MS    40U      /* espera maxima del eco desde el disparo */
@@ -45,7 +41,7 @@ static uint32_t s_rangeErr = 0U;
 static bool     s_new = false;
 static bool     s_testHold = false;
 
-/* Llamada desde la ISR: t = valor del contador de 1 MHz en el flanco */
+/* t = valor del contador de 1 MHz en el flanco (captura o lectura de TC) */
 static void Sonar_Edge(uint32_t t)
 {
     s_edges++;
@@ -65,6 +61,8 @@ static void Sonar_Edge(uint32_t t)
     }
 }
 
+#if (APP_ECHO_CAPTURE_HW == 0U)
+
 void APP_ECHO_IRQHandler(void)
 {
     uint32_t mask = (1UL << APP_ECHO_PIN);
@@ -78,6 +76,24 @@ void APP_ECHO_IRQHandler(void)
     }
     SDK_ISR_EXIT_BARRIER;
 }
+
+#else
+
+/* El hardware guarda el contador en CR[0] en cada flanco de ECHO */
+void CTIMER1_IRQHandler(void)
+{
+    uint32_t flags = CTIMER_GetStatusFlags(SONAR_TIMER);
+
+    if ((flags & (uint32_t)kCTIMER_Capture0Flag) != 0U)
+    {
+        uint32_t t = SONAR_TIMER->CR[0];
+        CTIMER_ClearStatusFlags(SONAR_TIMER, (uint32_t)kCTIMER_Capture0Flag);
+        Sonar_Edge(t);
+    }
+    SDK_ISR_EXIT_BARRIER;
+}
+
+#endif
 
 static void Trig_Pulse(void)
 {
@@ -117,12 +133,13 @@ void Sonar_Init(void)
     cfg.prescale = (96000000U / 1000000U) - 1U;
     CTIMER_Init(SONAR_TIMER, &cfg);
 
-    /* ---- ECHO por interrupcion de GPIO ---- */
+    /* ---- ECHO ---- */
     CLOCK_EnableClock(APP_ECHO_PORT_CLK);
     CLOCK_EnableClock(APP_ECHO_GPIO_CLK);
     RESET_ReleasePeripheralReset(APP_ECHO_PORT_RST);
     RESET_ReleasePeripheralReset(APP_ECHO_GPIO_RST);
 
+#if (APP_ECHO_CAPTURE_HW == 0U)
     APP_ECHO_PORT->PCR[APP_ECHO_PIN] = PORT_PCR_MUX(0U) | PORT_PCR_IBE(1U) | PORT_PCR_PE(1U) | PORT_PCR_PS(0U);
     inCfg.pinDirection = kGPIO_DigitalInput;
     inCfg.outputLogic = 0U;
@@ -132,6 +149,20 @@ void Sonar_Init(void)
     GPIO_SetPinInterruptConfig(APP_ECHO_GPIO, APP_ECHO_PIN, kGPIO_InterruptEitherEdge);
     NVIC_ClearPendingIRQ(APP_ECHO_IRQn);
     EnableIRQ(APP_ECHO_IRQn);
+#else
+    /* El pin pasa a la funcion CT_INPn y el INPUTMUX la lleva al canal de captura 0 de CTIMER1 */
+    (void)inCfg;
+    APP_ECHO_PORT->PCR[APP_ECHO_PIN] = PORT_PCR_MUX(APP_ECHO_ALT) | PORT_PCR_IBE(1U) | PORT_PCR_PE(1U) | PORT_PCR_PS(0U);
+
+    INPUTMUX_Init(INPUTMUX0);
+    INPUTMUX_AttachSignal(INPUTMUX0, 0U,
+                          (inputmux_connection_t)((uint32_t)kINPUTMUX_CtimerInp0ToTimer1Captsel + APP_ECHO_CT_INP));
+
+    CTIMER_SetupCapture(SONAR_TIMER, kCTIMER_Capture_0, kCTIMER_Capture_BothEdge, true);
+    CTIMER_ClearStatusFlags(SONAR_TIMER, (uint32_t)kCTIMER_Capture0Flag);
+    NVIC_ClearPendingIRQ(CTIMER1_IRQn);
+    EnableIRQ(CTIMER1_IRQn);
+#endif
 
     CTIMER_StartTimer(SONAR_TIMER);
 }

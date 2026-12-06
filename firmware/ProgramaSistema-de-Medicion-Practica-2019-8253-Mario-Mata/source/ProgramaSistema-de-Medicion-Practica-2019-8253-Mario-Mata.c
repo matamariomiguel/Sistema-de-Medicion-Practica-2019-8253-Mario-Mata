@@ -186,10 +186,13 @@ int main(void)
             }
         }
 
-        while (Uart_ReadByte(&b))
         {
-            char s[2] = { (char)b, '\0' };
-            Uart_Puts(s);
+            uint8_t rb;
+            while (Uart_ReadByte(&rb))
+            {
+                char s[2] = { (char)rb, '\0' };
+                Uart_Puts(s);
+            }
         }
         Uart_TxService();
     }
