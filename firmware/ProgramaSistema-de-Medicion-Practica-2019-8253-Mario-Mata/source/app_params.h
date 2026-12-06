@@ -40,7 +40,7 @@
 /* ---- PRUEBA SIN SENSOR: la distancia se simula con el potenciometro (umbral x 1 cm).
         1 = simulada (la LCD muestra "SIM" y la terminal avisa), 0 = medida real del HC-SR04.
         Poner en 0 para las mediciones reales y la evidencia de la practica. ---- */
-#define APP_SIM_DIST_FROM_POT      1U
+#define APP_SIM_DIST_FROM_POT      0U
 #define APP_SIM_PERIOD_MS          100U
 
 /* ---- Protocolo UART ---- */
@@ -61,7 +61,7 @@
    1 = al arrancar genera un pulso en TRIG y lo mide por el pin ECHO (requiere un puente
        TRIG -> ECHO y el sensor desconectado). Con el sensor real puesto, dejar en 0. */
 #ifndef APP_SONAR_SELFTEST
-#define APP_SONAR_SELFTEST       1U
+#define APP_SONAR_SELFTEST       0U
 #endif
 #define APP_SONAR_SELFTEST_US    500U
 
